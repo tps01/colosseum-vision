@@ -10,13 +10,20 @@ from typing import TYPE_CHECKING, Any
 from colosseum.context import get_context
 from colosseum.decorators import VerificationResult, measurement, missing_measurement_result, verification
 
-from colosseum_vision import _indicator, _ocr, _recording
+from colosseum_vision import _indicator, _ocr, _recording, _search
 from colosseum_vision._images import read, resolve
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-__all__ = ["measure_indicator", "verify_indicator", "measure_text", "verify_text"]
+__all__ = [
+    "measure_indicators",
+    "verify_indicators",
+    "measure_indicator",
+    "verify_indicator",
+    "measure_text",
+    "verify_text",
+]
 
 
 def _stored(command: str, key: str) -> dict[str, Any] | None:
@@ -179,6 +186,13 @@ def measure_text(
 
 def _verdict(data: dict[str, Any], within: float | None, stable: float, *, present: bool) -> tuple[bool | None, str]:
     first = data["first_seen_ms"]
+    if (
+        not present
+        and first is not None
+        and data.get("baseline_ok", data["coverage_ok"])
+        and (within is None or first <= within)
+    ):
+        return False, "Forbidden text observed"
     if not data["coverage_ok"]:
         return None, "Missing, uncertain or stale observations"
     if within is not None and (first is None or first > within):
@@ -207,6 +221,9 @@ def verify_text(
     :param within_s: Deadline in seconds relative to the marker or recording start.
     :param stable_s: Required consecutive matching span in seconds for presence.
     :param optional: Exclude this check from the run verdict.
+
+    A confirmed forbidden match with a valid baseline fails even with gaps elsewhere.
+
     :returns: ERROR for insufficient coverage or an unresolved deadline.
     """
     data = _stored("measure_text", key)
@@ -222,5 +239,67 @@ def verify_text(
         status="ERROR" if ok is None else "PASS" if ok else "FAIL",
         actual=data["first_seen_ms"],
         message=reason,
+        optional=optional,
+    )
+
+
+@measurement
+def measure_indicators(
+    *,
+    key: str,
+    path: str,
+    color: str,
+    region: Sequence[int] | None = None,
+    diameter_px: Sequence[int] = (6, 160),
+) -> dict[str, Any]:
+    """Locate illuminated indicators in a PNG, including white cores with colored halos.
+
+    :param key: Unique evidence key.
+    :param path: Run-relative or absolute PNG.
+    :param color: red, amber, yellow, green or blue.
+    :param region: Optional left, top, width, height in source pixels.
+    :param diameter_px: Inclusive minimum and maximum apparent diameters.
+    :returns: Counts and locations in original image coordinates.
+    """
+    _ = key
+    return _search.search(read(resolve(path)), color, region, diameter_px)
+
+
+@verification
+def verify_indicators(
+    *,
+    key: str,
+    minimum: int = 1,
+    maximum: int | None = None,
+    optional: bool = False,
+) -> VerificationResult:
+    """Verify inclusive count limits against stored indicator evidence.
+
+    :param key: Search key.
+    :param minimum: Minimum confirmed count.
+    :param maximum: Optional upper bound.
+    :param optional: Exclude from the overall verdict.
+    :returns: ERROR when ambiguous evidence can change the verdict.
+    """
+    data = _stored("measure_indicators", key)
+    if data is None:
+        return missing_measurement_result(key=key, optional=optional)
+    if (
+        type(minimum) is not int
+        or minimum < 0
+        or (maximum is not None and (type(maximum) is not int or maximum < minimum))
+    ):
+        raise ValueError("Invalid count limits")
+    low = data["confirmed"]
+    high = low + data["ambiguous"]
+    status = "ERROR"
+    if (maximum is not None and low > maximum) or (high < minimum and not data["unresolved"]):
+        status = "FAIL"
+    elif low >= minimum and (maximum is None or (high <= maximum and not data["unresolved"])):
+        status = "PASS"
+    return VerificationResult(
+        status=status,
+        actual=low,
+        message=f"{low} confirmed, {data['ambiguous']} ambiguous",
         optional=optional,
     )
