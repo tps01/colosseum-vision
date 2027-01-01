@@ -1,0 +1,23 @@
+[[vision.indicator]]
+indicator_id = 1
+name = "power_green"
+color = "green"
+region = [10, 10, 10, 10]
+size = [60, 40]
+landmark = [2, 2, 4, 4]
+reference_rgb = [200, 200, 200]
+revision = 1
+
+[[vision.indicator]]
+indicator_id = 2
+name = "fault_red"
+color = "red"
+region = [35, 10, 10, 10]
+size = [60, 40]
+landmark = [2, 2, 4, 4]
+reference_rgb = [200, 200, 200]
+
+[vision.ocr]
+ocr_id = 1
+exact_line = "READY"
+language = "eng"
