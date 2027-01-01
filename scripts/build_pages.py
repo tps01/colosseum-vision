@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Build GitHub Pages HTML for a Colosseum first-party plugin.
-"""
+"""Build GitHub Pages HTML for a Colosseum first-party plugin."""
 
 from __future__ import annotations
 
@@ -22,7 +21,14 @@ SLUG = "vision"
 API_MODULES: tuple[tuple[str, str, str], ...] = ()
 API_FUNCTIONS = tuple(
     (name, f"colosseum_vision.api.{name}", f"col.vision.{name}")
-    for name in ("measure_indicator", "verify_indicator", "measure_text", "verify_text")
+    for name in (
+        "measure_indicator",
+        "verify_indicator",
+        "measure_indicators",
+        "verify_indicators",
+        "measure_text",
+        "verify_text",
+    )
 )
 GUIDES: tuple[str, ...] = (
     "docs/sphinx/source/guides/api_conventions.rst",

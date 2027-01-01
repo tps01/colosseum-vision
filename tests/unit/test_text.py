@@ -147,3 +147,17 @@ def test_local_engine(ctx, tmp_path, text, expected, size, dark):
         invert=dark,
     )
     assert col.vision.verify_text(key="word").status == expected
+
+
+def test_forbidden_match_with_gaps():
+    from colosseum_vision.api import _verdict
+
+    data = {"first_seen_ms": 150, "coverage_ok": False, "baseline_ok": True}
+    assert _verdict(data, None, 0, present=False)[0] is False
+    assert _verdict(data, 150, 0, present=False)[0] is False
+    assert _verdict(data, 149, 0, present=False)[0] is None
+    assert _verdict(data, None, 0, present=True)[0] is None
+    data["baseline_ok"] = False
+    assert _verdict(data, None, 0, present=False)[0] is None
+    data.update(first_seen_ms=None, baseline_ok=True)
+    assert _verdict(data, None, 0, present=False)[0] is None
