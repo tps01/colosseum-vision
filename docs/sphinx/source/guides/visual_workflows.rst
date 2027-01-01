@@ -62,3 +62,38 @@ probe and is separate from observation time. Progress counts completed frames,
 including reused ones. Output is opt-in and uses sparse lines outside a TTY.
 GUI deletes its own temporary frames on normal run teardown unless retained.
 Clean up interrupted runs before sharing any output folder.
+
+Forbidden text
+--------------
+
+Use ``measure_text(key="status", path="status/manifest.json", contains="error",
+ignore_case=True, progress_bar=True)`` followed by
+``verify_text(key="status", present=False)``. A confident match inside the
+window with a valid baseline fails even if other samples were missed.
+Incomplete coverage without a hit produces ERROR. Choose a readable status
+region. A substring matches both "ErrorCount" and "no errors".
+
+Search the frame for illuminated indicators
+-------------------------------------------
+
+Use Vision 0.2+ with a saved PNG. The default search covers the whole image.
+
+.. code-block:: python
+
+   col.vision.measure_indicators(key="lamps", path="panel.png", color="green")
+   col.vision.verify_indicators(key="lamps", minimum=1)
+
+Use minimum=0 and maximum=0 for absence. Equal bounds verify an exact count.
+Ambiguous candidates give ERROR when their inclusion can affect the outcome.
+Check confirmed and ambiguous totals and the first 100 candidates. Centers
+and boxes use original image coordinates even with region=(x, y, width, height).
+Set diameter_px=(6, 160) to the apparent width range including glow.
+Very crowded images can require a smaller region.
+
+White cores use the surrounding halo for color. Six of eight sectors must
+support the color against the local background. Hue bands in degrees are
+red 340 through 18 wrapping at zero, amber 20 through 44, yellow 46 through 70,
+green 80 through 165 and blue 195 through 255. Boundary colors can be uncertain.
+Measure known states at fixed white balance and exposure. Compare recorded
+hues and counts before using these bands for acceptance. A bright reflection
+or graphic can resemble a lamp. Restrict the search to the panel if needed.
